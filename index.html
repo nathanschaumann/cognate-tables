@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cognate tables</title>
+<meta name="description" content="111,711 word pairs that look like the same word across English, Spanish, Portuguese, French, Russian and Armenian.">
+<meta property="og:title" content="Cognate tables">
+<meta property="og:image" content="https://nschaumann.com/cognate-tables/og.png">
+<style>
+  body { margin: 0; background: #f9f9f7; color: #0b0b0b; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 20px 48px; }
+  a { color: #1F4E79; }
+  h1 { font-size: 26px; margin: 4px 0 4px; }
+  .sub { color: #52514e; margin: 0 0 16px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+  select, input { font: inherit; padding: 6px 10px; border: 1px solid #c3c2b7; border-radius: 8px; background: #fff; }
+  input { flex: 1 1 200px; }
+  .count { color: #6b6a65; font-size: 13px; margin: 0 0 6px; }
+  table { border-collapse: collapse; width: 100%; background: #fff; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e1e0d9; }
+  th { font-size: 13px; cursor: pointer; user-select: none; position: sticky; top: 0; background: #f1f0eb; }
+  th:hover { color: #1F4E79; }
+  td.cls { color: #6b6a65; font-size: 13px; }
+  .more { margin: 10px 0 0; }
+  button { font: inherit; padding: 6px 14px; border: 1px solid #c3c2b7; border-radius: 8px; background: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="https://nschaumann.com/" style="display:inline-block;padding:8px 0;font-size:14px;text-decoration:none">← All Projects</a></nav>
+<h1>Cognate tables</h1>
+<p class="sub">Word pairs that look like the same word across languages, like Spanish <i>nación</i> and English <i>nation</i>. 111,711 pairs across English, Spanish, Portuguese, French, Russian and Armenian. Data and method on <a href="https://github.com/nathanschaumann/cognate-tables" target="_blank" rel="noopener">GitHub</a>.</p>
+
+<div class="controls">
+  <select id="pair" aria-label="Language pair"></select>
+  <select id="cls" aria-label="Match type">
+    <option value="">All matches</option>
+    <option value="transparent">Same spelling or nearly</option>
+    <option value="altered">Spelling shifted</option>
+  </select>
+  <input id="q" type="search" placeholder="Search either word" aria-label="Search">
+</div>
+<p class="count" id="count"></p>
+<table>
+  <thead><tr><th data-k="0" id="h0"></th><th data-k="1" id="h1"></th><th data-k="2">Match</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table>
+<p class="more"><button id="more" hidden>Show more</button></p>
+</main>
+<script>
+const NAME = {en: 'English', es: 'Spanish', pt: 'Portuguese', fr: 'French', ru: 'Russian', hy: 'Armenian'};
+const CLS = {transparent: 'same or nearly', altered: 'shifted'};
+const FILES = ['en-es','en-pt','en-fr','en-ru','en-hy','es-pt','es-fr','es-ru','es-hy','fr-pt','fr-ru','fr-hy','pt-ru','hy-pt','hy-ru'];
+const PAGE = 200;
+const $ = id => document.getElementById(id);
+let rows = [], view = [], shown = PAGE, sort = {k: 0, dir: 1}, cache = {};
+
+// Each file holds one or both directions; flatten to [wordA, wordB, class] with A = first language in the file name.
+for (const f of FILES) {
+  const [a, b] = f.split('-');
+  $('pair').add(new Option(`${NAME[a]} ↔ ${NAME[b]}`, f));
+}
+$('pair').value = 'en-es';
+
+async function load() {
+  const f = $('pair').value, [a, b] = f.split('-');
+  $('h0').textContent = NAME[a]; $('h1').textContent = NAME[b];
+  $('count').textContent = 'Loading…';
+  if (!cache[f]) {
+    const text = await (await fetch(`csv/${f}.csv`)).text();
+    const seen = new Set(), out = [];
+    for (const line of text.trim().split('\n').slice(1)) {
+      const [rl, rw, dl, dw, c] = line.split(',');
+      const r = rl === a ? [rw, dw, c] : [dw, rw, c];
+      const key = r[0] + '|' + r[1];
+      if (seen.has(key)) continue;   // a pair listed in both directions shows once
+      seen.add(key); out.push(r);
+    }
+    cache[f] = out;
+  }
+  rows = cache[f];
+  apply();
+}
+
+function apply() {
+  const q = $('q').value.trim().toLowerCase(), c = $('cls').value;
+  view = rows.filter(r => (!c || r[2] === c) && (!q || r[0].includes(q) || r[1].includes(q)));
+  view.sort((x, y) => x[sort.k].localeCompare(y[sort.k]) * sort.dir);
+  shown = PAGE;
+  render();
+}
+
+function render() {
+  document.querySelectorAll('th').forEach(th => {
+    th.textContent = th.textContent.replace(/ [▲▼]$/, '') + (+th.dataset.k === sort.k ? (sort.dir === 1 ? ' ▲' : ' ▼') : '');
+  });
+  const esc = s => s.replace(/[&<>]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[ch]));
+  $('rows').innerHTML = view.slice(0, shown).map(r =>
+    `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="cls">${CLS[r[2]] || '-'}</td></tr>`).join('');
+  $('count').textContent = `${view.length.toLocaleString()} pairs` + (view.length > shown ? `, showing ${shown.toLocaleString()}` : '');
+  $('more').hidden = view.length <= shown;
+}
+
+$('pair').onchange = load;
+$('cls').onchange = apply;
+$('q').oninput = apply;
+$('more').onclick = () => { shown += PAGE * 5; render(); };
+document.querySelectorAll('th').forEach(th => th.onclick = () => {
+  const k = +th.dataset.k;
+  sort = sort.k === k ? {k, dir: -sort.dir} : {k, dir: 1};
+  apply();
+});
+load();
+</script>
+</body>
+</html>
