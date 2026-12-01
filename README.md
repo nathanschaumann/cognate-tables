@@ -1,6 +1,6 @@
 # Cognate tables
 
-[← Nathan Schaumann · all projects](https://nschaumann.com/)
+[← All Projects](https://nschaumann.com/)
 
 Word pairs that look like the same word across six languages: English, Spanish, Portuguese, French, Russian and Armenian. **111,711 rows** in 25 directional tables covering 15 language pairs, as CSV and Markdown. They were built for a language-learning app that estimates how new a word is to someone who already knows its cognate (`nación` is not new if you know `nation`).
 
