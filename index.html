@@ -16,7 +16,9 @@
   .controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
   select, input { font: inherit; padding: 6px 10px; border: 1px solid #c3c2b7; border-radius: 8px; background: #fff; }
   input { flex: 1 1 200px; }
-  .count { color: #6b6a65; font-size: 13px; margin: 0 0 6px; }
+  .count { color: #6b6a65; font-size: 13px; margin: 0; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+  #dl { font-size: 13px; padding: 4px 12px; }
   table { border-collapse: collapse; width: 100%; background: #fff; }
   th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e1e0d9; }
   th { font-size: 13px; cursor: pointer; user-select: none; position: sticky; top: 0; background: #f1f0eb; }
@@ -41,7 +43,7 @@
   </select>
   <input id="q" type="search" placeholder="Search either word" aria-label="Search">
 </div>
-<p class="count" id="count"></p>
+<div class="bar"><p class="count" id="count"></p><button id="dl" type="button">Download CSV</button></div>
 <table>
   <thead><tr><th data-k="0" id="h0"></th><th data-k="1" id="h1"></th><th data-k="2">Match</th></tr></thead>
   <tbody id="rows"></tbody>
@@ -100,11 +102,21 @@ function render() {
     `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td class="cls">${CLS[r[2]] || '-'}</td></tr>`).join('');
   $('count').textContent = `${view.length.toLocaleString()} pairs` + (view.length > shown ? `, showing ${shown.toLocaleString()}` : '');
   $('more').hidden = view.length <= shown;
+  $('dl').textContent = `Download ${view.length.toLocaleString()} pairs (CSV)`; $('dl').disabled = !view.length;
 }
 
 $('pair').onchange = load;
 $('cls').onchange = apply;
 $('q').oninput = apply;
+// Download (Nathan, 2026-12-09): the pairs that match the current pair, match type and search, in the current sort order.
+// A byte-order mark makes Excel read the accents, Cyrillic and Armenian correctly.
+$('dl').onclick = () => {
+  const f = $('pair').value, [a, b] = f.split('-'), q = s => /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  const csv = '\ufeff' + [[NAME[a], NAME[b], 'Match'], ...view.map(r => [r[0], r[1], CLS[r[2]] || ''])].map(r => r.map(q).join(',')).join('\r\n');
+  const u = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'})), el = document.createElement('a');
+  el.href = u; el.download = `cognates-${f}${$('cls').value ? '-' + $('cls').value : ''}${$('q').value.trim() ? '-search' : ''}.csv`;
+  document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+};
 $('more').onclick = () => { shown += PAGE * 5; render(); };
 document.querySelectorAll('th').forEach(th => th.onclick = () => {
   const k = +th.dataset.k;
